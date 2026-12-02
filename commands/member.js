@@ -1,0 +1,1 @@
+const {SlashCommandBuilder,MessageFlags}=require('discord.js');const {menu}=require('../lib/panel');module.exports={data:new SlashCommandBuilder().setName('member').setDescription('Panel manajemen member'),async execute(i){return i.reply({content:'Panel MEMBER — pilih tindakan:',components:[menu('member')],flags:MessageFlags.Ephemeral});}};
