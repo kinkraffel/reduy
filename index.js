@@ -170,7 +170,7 @@ async function logAccess(i) {
       )
       .setThumbnail(i.user.displayAvatarURL())
       .setFooter({
-        text: 'PANTIASUHAN • COMMUNITY SYSTEM'
+        text: 'PANTIASUHAN#SAMP • CONTACT GEO/ODNOL FOR BOT'
       })
       .setTimestamp();
 
