@@ -83,13 +83,13 @@ client.on(Events.InteractionCreate, async (i) => {
     }
 
     // 2. RECRUITMENT TICKET
-    if (
-      i.isButton() &&
-      i.customId?.startsWith('ticket:')
-    ) {
-      await require('./lib/tickets').handle(i);
-      return;
-    }
+if (
+  (i.isButton() || i.isModalSubmit()) &&
+  i.customId?.startsWith('ticket:')
+) {
+  await require('./lib/tickets').handle(i);
+  return;
+}
 
     // 3. IWS
     if (i.customId?.startsWith('iws:')) {
