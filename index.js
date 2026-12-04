@@ -56,12 +56,34 @@ for (const file of fs.readdirSync(commandPath).filter(f => f.endsWith('.js'))) {
 client.once(Events.ClientReady, async (c) => {
   console.log('PANTIASUHAN online: ' + c.user.tag);
 
+  c.user.setPresence({
+    status: 'online'
+  });
+
+  console.log('Status Discord: ONLINE');
+
   try {
     await db.query('SELECT 1');
     console.log('MySQL terhubung');
   } catch (error) {
     console.error('MySQL gagal:', error.message);
   }
+});
+
+// =========================
+// DISCORD CONNECTION LOG
+// =========================
+
+client.on(Events.ShardDisconnect, (event) => {
+  console.error('[DISCORD DISCONNECT]', event.code);
+});
+
+client.on(Events.ShardReconnecting, () => {
+  console.log('[DISCORD] Reconnecting...');
+});
+
+client.on(Events.ShardError, (error) => {
+  console.error('[DISCORD SHARD ERROR]', error);
 });
 
 // =========================
@@ -83,21 +105,15 @@ client.on(Events.InteractionCreate, async (i) => {
     }
 
     // 2. RECRUITMENT TICKET
-if (
-  (i.isButton() || i.isModalSubmit()) &&
-  i.customId?.startsWith('ticket:')
-) {
-  await require('./lib/tickets').handle(i);
-  return;
-}
-
-    // 3. IWS
-    if (i.customId?.startsWith('iws:')) {
-      await require('./commands/iws').handle(i);
+    if (
+      (i.isButton() || i.isModalSubmit()) &&
+      i.customId?.startsWith('ticket:')
+    ) {
+      await require('./lib/tickets').handle(i);
       return;
     }
 
-    // 4. CRUD PANEL + ANNOUNCEMENT CHANNEL SELECT
+    // 3. CRUD PANEL + ANNOUNCEMENT
     if (
       i.customId?.startsWith('panel:') ||
       i.customId?.startsWith('panelmodal:')
@@ -106,7 +122,7 @@ if (
       return;
     }
 
-    // 5. OTHER INTERACTIONS
+    // 4. OTHER INTERACTIONS
     if (i.isButton() || i.isModalSubmit()) {
       await require('./lib/interactions')(i);
       return;
@@ -137,4 +153,6 @@ if (
 // LOGIN BOT
 // =========================
 
-client.login(process.env.DISCORD_TOKEN);
+client.login(process.env.DISCORD_TOKEN).catch(error => {
+  console.error('[LOGIN ERROR]', error);
+});
