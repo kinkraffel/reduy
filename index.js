@@ -6,7 +6,9 @@ const {
   GatewayIntentBits,
   Collection,
   Events,
-  MessageFlags
+  MessageFlags,
+  EmbedBuilder,
+  PermissionFlagsBits
 } = require('discord.js');
 
 const fs = require('node:fs');
@@ -50,6 +52,141 @@ for (const file of fs.readdirSync(commandPath).filter(f => f.endsWith('.js'))) {
 }
 
 // =========================
+// ACCESS LOG HELPER
+// =========================
+
+async function logAccess(i) {
+  const logChannelId = process.env.BOT_ACCESS_LOG_CHANNEL_ID;
+
+  if (!logChannelId) return;
+
+  // Tidak mencatat akun bot
+  if (i.user?.bot) return;
+
+  try {
+    let action = 'Unknown Interaction';
+    let details = '—';
+
+    // Slash Command
+    if (i.isChatInputCommand()) {
+      action = 'Slash Command';
+      details = `/${i.commandName}`;
+    }
+
+    // Button
+    else if (i.isButton()) {
+      action = 'Button';
+      details = i.customId;
+    }
+
+    // Select Menu
+    else if (i.isAnySelectMenu()) {
+      action = 'Select Menu';
+      details = i.customId;
+    }
+
+    // Modal
+    else if (i.isModalSubmit()) {
+      action = 'Modal Submit';
+      details = i.customId;
+    }
+
+    // Context Menu
+    else if (i.isContextMenuCommand()) {
+      action = 'Context Menu';
+      details = i.commandName;
+    }
+
+    else {
+      action = 'Other Interaction';
+      details = i.type.toString();
+    }
+
+    const logChannel =
+      client.channels.cache.get(logChannelId) ||
+      await client.channels.fetch(logChannelId).catch(() => null);
+
+    if (!logChannel || !logChannel.isTextBased()) {
+      console.error('[ACCESS LOG] Channel tidak ditemukan.');
+      return;
+    }
+
+    const botMember = i.guild
+      ? await i.guild.members.fetchMe().catch(() => null)
+      : null;
+
+    if (
+      botMember &&
+      !logChannel.permissionsFor(botMember)?.has([
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.EmbedLinks
+      ])
+    ) {
+      console.error('[ACCESS LOG] Permission bot tidak cukup.');
+      return;
+    }
+
+    const accessEmbed = new EmbedBuilder()
+      .setColor(0x263B65)
+      .setTitle('PANTIASUHAN • BOT ACCESS LOG')
+      .setDescription(
+        `**${i.user.tag}** telah menggunakan bot PANTIASUHAN.`
+      )
+      .addFields(
+        {
+          name: 'USER',
+          value: `<@${i.user.id}>`,
+          inline: true
+        },
+        {
+          name: 'DISCORD ID',
+          value: `\`${i.user.id}\``,
+          inline: true
+        },
+        {
+          name: 'AKTIVITAS',
+          value: action,
+          inline: true
+        },
+        {
+          name: 'DETAIL',
+          value: `\`${String(details).slice(0, 1000)}\``
+        },
+        {
+          name: 'SERVER',
+          value: i.guild
+            ? `${i.guild.name}\n\`${i.guild.id}\``
+            : 'Direct Message',
+          inline: true
+        },
+        {
+          name: 'CHANNEL',
+          value: i.channel
+            ? `${i.channel}\n\`${i.channel.id}\``
+            : 'Tidak tersedia',
+          inline: true
+        }
+      )
+      .setThumbnail(i.user.displayAvatarURL())
+      .setFooter({
+        text: 'PANTIASUHAN • COMMUNITY SYSTEM'
+      })
+      .setTimestamp();
+
+    await logChannel.send({
+      embeds: [accessEmbed],
+      allowedMentions: {
+        parse: []
+      }
+    });
+
+  } catch (error) {
+    console.error('[ACCESS LOG ERROR]', error);
+  }
+}
+
+// =========================
 // BOT READY
 // =========================
 
@@ -67,6 +204,12 @@ client.once(Events.ClientReady, async (c) => {
     console.log('MySQL terhubung');
   } catch (error) {
     console.error('MySQL gagal:', error.message);
+  }
+
+  if (process.env.BOT_ACCESS_LOG_CHANNEL_ID) {
+    console.log('Bot Access Logs: ENABLED');
+  } else {
+    console.warn('BOT_ACCESS_LOG_CHANNEL_ID belum diatur.');
   }
 });
 
@@ -91,6 +234,14 @@ client.on(Events.ShardError, (error) => {
 // =========================
 
 client.on(Events.InteractionCreate, async (i) => {
+  // Catat interaksi pengguna tanpa menunggu pengiriman log
+  // agar tidak menghambat proses utama bot.
+  if (!i.isAutocomplete()) {
+    logAccess(i).catch(error => {
+      console.error('[ACCESS LOG ERROR]', error);
+    });
+  }
+
   try {
 
     // 1. SLASH COMMANDS
